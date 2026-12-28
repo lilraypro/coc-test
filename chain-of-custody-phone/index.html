@@ -38,6 +38,8 @@ label i{font-style:normal;color:var(--redink);font-weight:400}
 input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:4px;min-height:44px;font:inherit;font-weight:400;font-size:16px;padding:9px 11px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
 textarea{min-height:76px;resize:vertical}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none;margin:0}
+.fb{display:flex;gap:8px;margin-top:4px}.fb input:not([type=checkbox]){flex:1;margin:0}.fb input[readonly]{background:none;border-style:dashed;color:var(--soft)}.fb button{flex:none}
+.party{border:1.5px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 14px}.party>h3,.sig>h4{background:var(--red);color:var(--onred);font-size:16px;font-weight:700;margin:0;padding:8px 14px}.party>div{padding:14px}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;font-size:16px}
 [aria-invalid=true]{border-color:var(--redink)!important}
 .err{color:var(--redink);font-weight:600}
@@ -52,7 +54,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;overflow-wrap:anywhere;white-spa
 .log>li{position:relative;padding-bottom:30px}.log>li:last-child{padding-bottom:4px}
 .log>li::before{content:"";position:absolute;left:-34px;top:4px;width:17px;height:17px;border-radius:50%;background:var(--bg);border:4px solid var(--acc)}
 .sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:12px}
-.sig{border:1.5px solid var(--line);border-radius:8px;background:#fff;color:#1b1716;padding:8px 12px;overflow-wrap:anywhere}
+.sig{border:1.5px solid var(--line);border-radius:8px;background:#fff;color:#1b1716;overflow:hidden;overflow-wrap:anywhere}.sig>div{padding:8px 12px}
 .sig svg{display:block;width:100%;height:76px;border-bottom:1px solid #aaa;margin-bottom:6px}
 .sig small{display:block;font-size:13px;color:#5d5552}
 .flag{background:var(--yel);color:#1b1716;padding:10px 14px;border-radius:6px;margin:10px 0;overflow-wrap:anywhere}
@@ -75,7 +77,7 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;bo
 <main class="in"><div id="warn" class="flag" role="alert" hidden></div><div id="frame" class="flag" hidden></div><div id="view"><p class="soft">Opening your forms…</p></div></main>
 <input type="file" id="file" accept=".json,application/json" multiple hidden aria-label="Import backup">
 <dialog id="pad" aria-labelledby="padh"><h3 id="padh"></h3><p id="stmt"></p><div id="ink"><canvas aria-label="Signature area. Draw with a finger, pen or mouse."></canvas></div>
-<div class="row" style="margin-top:12px"><button id="pcancel">Cancel</button><button id="pundo">Undo</button><button id="pclear">Clear</button><button id="pok" class="go" style="margin-left:auto">Accept signature</button></div></dialog>
+<div class="row" style="margin-top:8px"><button id="papply">Apply saved signature</button><button id="pforget" class="link">Delete saved</button><label class="chk"><input type="checkbox" id="psave"><span id="psavel"></span></label></div><div class="row" style="margin-top:6px"><button id="pcancel">Cancel</button><button id="pundo">Undo</button><button id="pclear">Clear</button><button id="pok" class="go" style="margin-left:auto">Accept signature</button></div></dialog>
 <dialog id="ask" aria-labelledby="askh"><div class="dlg"><h3 id="askh"></h3><p id="askp" style="margin-top:8px"></p><div class="row"><button id="askn">Cancel</button><button class="go" id="asky"></button></div></div></dialog>
 <dialog id="out" aria-labelledby="outh"><div class="dlg"><h3 id="outh"></h3><p id="outp" style="margin-top:8px"></p><div class="row"><a class="btn go" id="outsave">Save file</a><a class="btn" id="outopen" target="_blank" rel="noopener">Open it</a><button id="outshare">Share</button><button id="outx">Done</button></div></div></dialog>
 <div id="toast" role="status" hidden></div>
@@ -509,10 +511,11 @@ const fmt=s=>{const m=/^(\d+)-(\d+)-(\d+)T(\d+:\d+)(?::\d+)?(.*)$/.exec(s||'');r
 /* ---------- Record model ----------
    rec {id,no,updated,d:{case fields},items:[…],t:{draft handover},log:[signed entries]}
    Each entry's hash covers its own content and the previous entry's hash. */
-const F=[['agency','Organization'],['caseNo','Case or matter number',1],['type','Case type or reason for collection'],['subject','Subject, owner or client'],['place','Where it was collected',1],['at','When it was collected',1,'datetime-local'],['by','Collected by (name)',1],['role','Title or badge number'],['contact','Phone or email'],['notes','Notes',0,'textarea']];
-const IF=[['desc','Description',1,'textarea'],['make','Make and model'],['serial','Serial number or other ID'],['qty','Quantity'],['seal','Bag or seal number'],['cond','Condition'],['hash','Digital hash, if imaged (e.g. SHA-256)']];
+const F=[['agency','Organization'],['caseNo','Case or matter number',1],['subject','Custodian'],['place','Where it was collected',1],['at','When it was collected',1,'datetime-local'],['by','Collected by (name)',1],['role','Title'],['contact','Phone or email'],['notes','Notes',0,'textarea']];
+const IF=[['desc','Description',1,'textarea'],['make','Make and model'],['serial','Serial number or other ID'],['qty','Quantity']];
+// Retired fields. Never offered on new forms, still shown on forms signed with them.
+const OLDF=[['type','Case type or reason for collection']],OLDI=[['seal','Bag or seal number'],['cond','Condition'],['hash','Digital hash']];
 const WHY=['Transport','Secure storage','Lab analysis','Forensic imaging','Court or hearing','Return from analysis','Returned to owner','Destroyed','Other'];
-const COND=['Sealed and intact','Not sealed','Seal broken or damaged'];
 const FINAL=['Returned to owner','Destroyed'];
 const uid=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const open0=r=>r.log[0];
@@ -562,9 +565,15 @@ let pid=null;const pt=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.
 cv.onpointerdown=e=>{if(pid!==null||e.button)return;e.preventDefault();pid=e.pointerId;try{cv.setPointerCapture(pid)}catch{}cur=[pt(e)];ink.push(cur);draw()};
 cv.onpointermove=e=>{if(e.pointerId!==pid||!cur)return;const c=e.getCoalescedEvents?.()||[];for(const x of c.length?c:[e]){const p=pt(x),q=last(cur);if(Math.hypot(p[0]-q[0],p[1]-q[1])>1.2)cur.push(p)}draw()};
 cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId===pid){pid=null;cur=null}};
-$('#pundo').onclick=()=>{ink.pop();draw()};$('#pclear').onclick=()=>{ink=[];draw()};
-function sign(title,stmt){return new Promise(res=>{const d=$('#pad');let out=null;ink=[];pid=null;W=0;$('#padh').textContent=title;$('#stmt').textContent=stmt;
-  $('#pok').onclick=()=>{out={ink:`${Math.round(W)},${Math.round(H)}|`+ink.map(l=>l.map(p=>p.map(Math.round).join()).join(' ')).join(';'),stmt,at:iso(new Date())};closeD(d)};
+$('#pundo').onclick=()=>{ink.pop();draw()};
+/* Saved signatures stay in this browser, one per name, and are only offered to that name. They are not part of backups. */
+const sigs=()=>{try{return JSON.parse(pref('sigs'))||{}}catch{return{}}};
+function sign(who,title,stmt){return new Promise(res=>{const d=$('#pad'),key=who.trim().toLowerCase();let out=null,applied=false;
+  const has=()=>{const h=Object.prototype.hasOwnProperty.call(sigs(),key);$('#papply').hidden=$('#pforget').hidden=!h;$('#psavel').textContent=h?'Replace my saved signature with this one':'Save my signature on this device'};$('#psave').checked=false;has();
+  $('#papply').onclick=()=>{const v=sigs()[key];if(!v)return;const[w,h]=v.split('|')[0].split(',').map(Number);ink=strokes(v);W=w;H=h;applied=true;fit()};
+  $('#pforget').onclick=()=>{const o=sigs();delete o[key];pref('sigs',JSON.stringify(o));has()};
+  $('#pclear').onclick=()=>{ink=[];applied=false;draw()};ink=[];pid=null;W=0;$('#padh').textContent=title;$('#stmt').textContent=stmt;
+  $('#pok').onclick=()=>{out={...(applied?{saved:true}:{}),ink:`${Math.round(W)},${Math.round(H)}|`+ink.map(l=>l.map(p=>p.map(Math.round).join()).join(' ')).join(';'),stmt,at:iso(new Date())};if($('#psave').checked){pref('sigs',JSON.stringify({...sigs(),[key]:out.ink}));if(sigs()[key]!==out.ink)toast('Your signature could not be saved on this device.')}closeD(d)};
   $('#pcancel').onclick=()=>closeD(d);d.onclose=()=>res(out);openD(d);fit()})}
 const strokes=s=>String(s||'').split('|')[1]?.split(';').map(l=>l.split(' ').map(p=>p.split(',').map(Number)).filter(p=>p.length==2&&p.every(isFinite))).filter(l=>l.length)||[];
 function box(ls){const a=ls.flat();let x0=1e9,y0=1e9,x1=0,y1=0;for(const[x,y]of a){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return[x0,y0,Math.max(x1-x0,1),Math.max(y1-y0,1)]}
@@ -576,6 +585,8 @@ let FRAMED=false;try{FRAMED=!hosted&&window.self!==window.top}catch{FRAMED=!host
 let cid=null,q='';
 const field=([k,l,req,type],v,pre)=>{const id=pre+k,a=`id="${id}" data-f="${id}" ${req?'aria-required="true"':''} autocomplete="off"`;
   return`<label for="${id}" class="${type=='textarea'?'wide':''}">${l}${req?' <i>required</i>':''}${type=='textarea'?`<textarea ${a}>${esc(v)}</textarea>`:`<input ${a} type="${type||'text'}" value="${esc(v)}">`}</label>`};
+const withBtn=(k,l,req,type,v,act,btn,ro)=>`<div><label for="d-${k}">${l}${req?' <i>required</i>':''}</label><div class="fb"><input id="d-${k}" data-f="d-${k}" type="${type}" value="${esc(v)}" autocomplete="off"${ro?' readonly':''}${req?' aria-required="true"':''}><button data-a="${act}" aria-label="${ro?'Edit organization':'Use today’s date and time'}">${btn}</button></div></div>`;
+const caseField=(f,v)=>f[0]=='agency'?withBtn(...f.slice(0,2),0,'text',v,'editorg','Edit',1):f[0]=='at'?withBtn(...f,v,'today','Today'):field(f,v,'d-');
 const sel=(id,l,o,v)=>`<label for="${id}">${l}<select id="${id}" data-f="${id}">${o.map(x=>`<option${x==v?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
 const top=(...b)=>$('#top').innerHTML=b.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join('');
 function status(r){if(!r.log.length)return['d','Draft, not signed'];if(check(r))return['d','Failed record check'];if(closed(r))return['','Closed'];const w=[...new Set(Object.values(holders(r)).filter(h=>!h.done).map(h=>h.who))];return['k','With '+(w.length>1?w.length+' holders':w[0])]}
@@ -587,36 +598,36 @@ function rows(){const s=q.toLowerCase(),m=recs.filter(r=>!s||JSON.stringify([r.n
   $('#rows').innerHTML=m.map(r=>{const[c,t]=status(r),n=I(r).length;return`<button class="rec" data-a="open" data-id="${esc(r.id)}"><b>${esc(D(r).caseNo||'No case number')}</b><span class="st ${c}">${esc(t)}</span><span class="soft">${esc(I(r)[0]?.desc||'No items yet')}${n>1?` and ${n-1} more`:''}</span><span class="soft">${esc(r.no)}</span></button>`}).join('')||'<p class="soft">No forms match that search.</p>'}
 const getR=()=>recs.find(r=>r.id==cid);
 function show(id,keep){cid=id;const r=getR();if(!r)return home();top(['home','All forms']);r.log.length?signed(r):draft(r);if(!keep)scrollTo(0,0)}
-function draft(r){view.innerHTML=`<p class="soft">Form ${esc(r.no)}. Draft, saved as you type.</p><h2 style="margin-top:0">Case details</h2><div class="grid">${F.map(f=>field(f,r.d[f[0]],'d-')).join('')}</div>
+function draft(r){view.innerHTML=`<p class="soft">Form ${esc(r.no)}. Draft, saved as you type.</p><h2 style="margin-top:0">Case details</h2><div class="grid">${F.map(f=>caseField(f,r.d[f[0]])).join('')}</div>
   <h2>Items</h2><div id="items">${r.items.map((x,i)=>`<div class="item"><div class="row"><h3>Item ${i+1}</h3>${r.items.length>1?`<button class="link" data-a="rmitem" data-i="${i}">Remove item ${i+1}</button>`:''}</div><div class="grid">${IF.map(f=>field(f,x[f[0]],`i-${i}-`)).join('')}</div></div>`).join('')}</div>
   <button data-a="additem">Add another item</button>
   <h2>Collector's signature</h2><p>Signing locks the case details and items. After that, changes go in as signed corrections.</p><p class="err" id="err" role="alert"></p>
   <div class="row"><button class="go" data-a="signopen">Sign and lock</button><button data-a="pdf">Save draft PDF</button><button class="link" data-a="del">Delete draft</button></div>`}
-const sigBox=(s,l,w)=>s?`<div class="sig">${svg(s.ink)}<b>${esc(w.name)}</b>${w.org?`, ${esc(w.org)}`:''}<small>${l}, signed ${esc(fmt(s.at))}</small></div>`:'';
+const sigBox=(s,l,w)=>s?`<div class="sig"><h4>${l}</h4><div>${svg(s.ink)}<b>${esc(w.name)}</b>${w.org?`, ${esc(w.org)}`:''}<small>Signed ${esc(fmt(s.at))}</small></div></div>`:'';
 const pairs=(f,o)=>`<dl>${f.filter(([k])=>o[k]).map(([k,l])=>`<div><dt>${l}</dt><dd>${esc(k=='at'?fmt(o[k]):o[k])}</dd></div>`).join('')}</dl>`;
 function entry(e,r){
-  if(e.k=='open')return`<li><h3>Collected by ${esc(e.d.by)}</h3><div class="soft">${esc(fmt(e.at))}, ${esc(e.d.place)}</div><div class="sigs">${sigBox(e.sigs.by,'Collector',{name:e.d.by,org:e.d.agency})}</div></li>`;
-  if(e.k=='note')return`<li><h3>Correction by ${esc(e.by.name)}</h3><div class="soft">${esc(fmt(e.at))}</div><p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0">${esc(e.text)}</p><div class="sigs">${sigBox(e.sigs.by,'Author',e.by)}</div></li>`;
-  return`<li><h3>${esc(e.from.name)} to ${esc(e.to.name||e.unsigned)}</h3><div class="soft">${esc(fmt(e.at))}</div><div>${esc(e.why)}. ${esc(list(e.items).replace(/^i/,'I'))}. ${esc(e.cond)}.</div>${e.notes?`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.notes)}</div>`:''}${e.gap?`<div class="flag">${esc(e.gap)}</div>`:''}<div class="sigs">${sigBox(e.sigs.from,'Released',e.from)}${e.sigs.to?sigBox(e.sigs.to,'Received',e.to):`<div class="sig"><b>No receiving signature</b><small>${esc(e.unsigned)}</small></div>`}</div></li>`}
+  if(e.k=='open')return`<li><h3>Collected by ${esc(e.d.by)}</h3><div class="soft">${esc(fmt(e.at))}, ${esc(e.d.place)}</div><div class="sigs">${sigBox(e.sigs.by,'Collected by',{name:e.d.by,org:e.d.agency})}</div></li>`;
+  if(e.k=='note')return`<li><h3>Correction by ${esc(e.by.name)}</h3><div class="soft">${esc(fmt(e.at))}</div><p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0">${esc(e.text)}</p><div class="sigs">${sigBox(e.sigs.by,'Corrected by',e.by)}</div></li>`;
+  return`<li><h3>Handover of ${esc(list(e.items))}</h3><div><b>${esc(e.from.name)}</b> to <b>${esc(e.to.name||e.unsigned)}</b></div><div class="soft">${esc(fmt(e.at))}</div><div>Reason: ${esc(e.why)}.${e.cond?` ${esc(e.cond)}.`:''}</div>${e.notes?`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.notes)}</div>`:''}${e.gap?`<div class="flag">${esc(e.gap)}</div>`:''}<div class="sigs">${sigBox(e.sigs.from,'Released by',e.from)}${e.sigs.to?sigBox(e.sigs.to,'Received by',e.to):`<div class="sig"><h4>Received by</h4><div><b>${esc(e.unsigned)}</b><small>No receiving signature</small></div></div>`}</div></li>`}
 function signed(r){const h=holders(r),bad=check(r),[c,t]=status(r);
   view.innerHTML=`<h2 style="margin:0">${esc(D(r).caseNo)}</h2><p><span class="st ${c}">${esc(t)}</span> <span class="soft">Form ${esc(r.no)}</span></p>
   ${bad?`<div class="flag" role="alert"><b>Entry ${bad} does not match its fingerprint.</b> This record was changed after signing. Do not rely on it.</div>`:''}
   <div class="row">${closed(r)?'':'<button class="go" data-a="move">Log a handover</button>'}<button data-a="pdf">Save PDF</button></div>
   <div id="form"></div>
-  <h2>Items</h2>${I(r).map(x=>`<div class="item"><div class="row"><h3>Item ${x.n}</h3><span class="soft">${esc(h[x.n]?.done||'With '+h[x.n]?.who)}</span></div>${pairs(IF,x)}</div>`).join('')}
+  <h2>Items</h2>${I(r).map(x=>`<div class="item"><div class="row"><h3>Item ${x.n}</h3><span class="soft">${esc(h[x.n]?.done||'With '+h[x.n]?.who)}</span></div>${pairs([...IF,...OLDI],x)}</div>`).join('')}
   <h2>Custody log</h2><ol class="log">${r.log.map(e=>entry(e,r)).join('')}</ol>
-  <h2>Case details</h2>${pairs(F,D(r))}
+  <h2>Case details</h2>${pairs([...F,...OLDF],D(r))}
   <h2>Record check</h2><p>${bad?'The check failed.':'Every entry matches its fingerprint.'} Compare the latest fingerprint with the one printed on an earlier PDF to show nothing before it has changed.</p><p class="hash">${esc(last(r.log).hash)}</p>
   <div class="row"><button data-a="note">Add a correction</button><button data-a="backup">Save a backup</button><button class="link" data-a="del">Delete form</button></div>`;
   if(r.t)moveForm(r)}
-function moveForm(r){const h=holders(r),live=I(r).filter(x=>!h[x.n].done),t=r.t??={items:live.map(x=>x.n),from:h[live[0].n].who,fromOrg:'',to:'',toOrg:'',at:'',why:WHY[0],cond:COND[0],notes:'',nosig:false,unsigned:''};
+function moveForm(r){const h=holders(r),live=I(r).filter(x=>!h[x.n].done),t=r.t??={items:live.map(x=>x.n),from:h[live[0].n].who,fromOrg:'',to:'',toOrg:'',at:'',why:WHY[0],notes:'',nosig:false,unsigned:''};
   $('#form').innerHTML=`<div class="item" style="margin-top:18px;border-color:var(--acc)"><h2 style="margin-top:0">New handover</h2><fieldset style="border:0;padding:0;margin:0 0 10px"><legend class="small" style="font-weight:600">Items changing hands</legend>${live.map(x=>`<label class="chk"><input type="checkbox" id="t-i${x.n}" data-n="${x.n}"${t.items.includes(x.n)?' checked':''}><span>${x.n}. ${esc(x.desc)} <span class="soft">(with ${esc(h[x.n].who)})</span></span></label>`).join('')}</fieldset>
-  <div class="grid">${field(['from','Released by (name)',1],t.from,'t-')}${field(['fromOrg','Their organization or badge number'],t.fromOrg,'t-')}</div>
-  <label class="chk"><input type="checkbox" id="t-nosig"${t.nosig?' checked':''}>Nobody is here to sign for it (locker, courier, post)</label>
-  <div class="grid"><div id="t-yes" class="wide grid"${t.nosig?' hidden':''}>${field(['to','Received by (name)',1],t.to,'t-')}${field(['toOrg','Their organization or badge number'],t.toOrg,'t-')}</div><div id="t-no" class="wide"${t.nosig?'':' hidden'}>${field(['unsigned','Where it went, with any locker or tracking number',1],t.unsigned,'t-')}</div>
-  ${sel('t-why','Reason',WHY,t.why)}${sel('t-cond','Seal condition',COND,t.cond)}<label for="t-at">When<input type="datetime-local" id="t-at" data-f="t-at" value="${esc(t.at)}"><span class="soft" style="font-weight:400">Leave blank to use the time of signing</span></label>${field(['notes','Notes',0,'textarea'],t.notes,'t-')}</div>
+  <section class="party"><h3>Released by</h3><div class="grid">${field(['from','Name',1],t.from,'t-')}${field(['fromOrg','Organization'],t.fromOrg,'t-')}</div></section>
+  <section class="party"><h3>Received by</h3><div><div id="t-yes" class="grid"${t.nosig?' hidden':''}>${field(['to','Name',1],t.to,'t-')}${field(['toOrg','Organization'],t.toOrg,'t-')}</div><div id="t-no"${t.nosig?'':' hidden'}>${field(['unsigned','Where it went, with any locker or tracking number',1],t.unsigned,'t-')}</div>
+  <label class="chk"><input type="checkbox" id="t-nosig"${t.nosig?' checked':''}>Nobody is here to sign for it (locker, courier, post)</label></div></section><div class="grid">
+  ${sel('t-why','Reason',WHY,t.why)}<label for="t-at">When<input type="datetime-local" id="t-at" data-f="t-at" value="${esc(t.at)}"><span class="soft" style="font-weight:400">Leave blank to use the time of signing</span></label>${field(['notes','Notes',0,'textarea'],t.notes,'t-')}</div>
   <p class="small soft" style="margin-top:12px">Reasons “Returned to owner” and “Destroyed” close the selected items.</p><p class="err" id="err" role="alert"></p><div class="row"><button class="go" data-a="signmove">Continue to signatures</button><button data-a="dropmove">Discard handover</button></div></div>`}
-function noteForm(){const n=pref('name');$('#form').innerHTML=`<div class="item" style="margin-top:18px;border-color:var(--acc)"><h2 style="margin-top:0">New correction</h2><p>The original entry stays as it was signed. This is added to the log.</p><div class="grid">${field(['text','What should be corrected',1,'textarea'],'','n-')}${field(['name','Your name',1],n,'n-')}${field(['org','Organization or badge number'],'','n-')}</div><p class="err" id="err" role="alert"></p><div class="row"><button class="go" data-a="signnote">Sign and add</button><button data-a="dropnote">Discard</button></div></div>`;$('#form').scrollIntoView({block:'start'});$('#n-text').focus({preventScroll:true})}
+function noteForm(){const n=pref('name');$('#form').innerHTML=`<div class="item" style="margin-top:18px;border-color:var(--acc)"><h2 style="margin-top:0">New correction</h2><p>The original entry stays as it was signed. This is added to the log.</p><div class="grid">${field(['text','What should be corrected',1,'textarea'],'','n-')}${field(['name','Your name',1],n,'n-')}${field(['org','Organization'],'','n-')}</div><p class="err" id="err" role="alert"></p><div class="row"><button class="go" data-a="signnote">Sign and add</button><button data-a="dropnote">Discard</button></div></div>`;$('#form').scrollIntoView({block:'start'});$('#n-text').focus({preventScroll:true})}
 const bad=(msg,ids)=>{document.querySelectorAll('[aria-invalid]').forEach(e=>e.removeAttribute('aria-invalid'));$('#err').textContent=msg;ids.forEach(i=>document.getElementById(i)?.setAttribute('aria-invalid','true'));if(ids[0])document.getElementById(ids[0])?.focus();return false};
 const soon=()=>Date.now()+3e5;
 
@@ -626,13 +637,15 @@ const A={
   async home(){await flush();home();refresh()},
   new(){const d=new Date(),r={id:uid(),no:`COC-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${uid().slice(0,4).toUpperCase()}`,updated:Date.now(),d:{agency:pref('agency')||BRAND.name,by:pref('name'),role:pref('role'),contact:pref('contact')},items:[{}],t:null,log:[]};recs.push(r);save(r);show(r.id)},
   open(b){show(b.dataset.id)},
+  editorg(b){const i=$('#d-agency');i.readOnly=!i.readOnly;b.textContent=i.readOnly?'Edit':'Done';b.setAttribute('aria-label',i.readOnly?'Edit organization':'Lock organization');if(!i.readOnly){i.focus();i.select()}},
+  today(){const i=$('#d-at');i.value=localIn(new Date());i.dispatchEvent(new Event('input',{bubbles:true}))},
   additem(){const r=getR();r.items.push({});later(r);show(r.id,1);$(`#i-${r.items.length-1}-desc`).focus()},
   async rmitem(b){const r=getR(),i=+b.dataset.i;if(Object.values(r.items[i]).some(Boolean)&&!await ask(`Remove item ${i+1}?`,'What you typed for it will be lost.','Remove item'))return;r.items.splice(i,1);later(r);show(r.id,1)},
   async signopen(){const r=getR(),d=r.d,miss=[...F.filter(f=>f[2]&&!d[f[0]]?.trim()).map(f=>'d-'+f[0]),...r.items.flatMap((x,i)=>x.desc?.trim()?[]:[`i-${i}-desc`])];
     if(miss.length)return bad('Fill in the marked fields before signing.',miss);
     if(+new Date(d.at)>soon())return bad('The collection time is in the future.',['d-at']);bad('',[]);await flush();
     const items=r.items.map((x,i)=>({n:i+1,...Object.fromEntries(IF.map(([k])=>[k,(x[k]||'').trim()]))})),dd=Object.fromEntries(F.map(([k])=>[k,(d[k]||'').trim()]));dd.at=iso(new Date(d.at));
-    const s=await sign(`${dd.by}, sign here`,`I, ${dd.by}, collected ${list(items.map(x=>x.n))} for case ${dd.caseNo} at ${dd.place} on ${fmt(dd.at)}. The details on this form are true to the best of my knowledge, and I agree to sign it electronically.`);
+    const s=await sign(dd.by,'Collected by '+dd.by,`I, ${dd.by}, collected ${list(items.map(x=>x.n))} for case ${dd.caseNo} at ${dd.place} on ${fmt(dd.at)}. The details on this form are true to the best of my knowledge, and I agree to sign it electronically.`);
     if(!s)return;pref('name',dd.by);pref('agency',dd.agency);pref('role',dd.role);pref('contact',dd.contact);
     await commit(r,{k:'open',no:r.no,at:dd.at,d:dd,items,sigs:{by:s}},'Signed and locked.')},
   move(){const r=getR();moveForm(r);$('#form').scrollIntoView({block:'start'})},
@@ -644,14 +657,14 @@ const A={
     const prevAt=Math.max(...t.items.map(n=>+new Date(h[n].at)));if(when&&+when<Math.floor(prevAt/6e4)*6e4)return bad('The handover time is before the last recorded event for these items.',['t-at']);bad('',[]);
     const odd=t.items.filter(n=>h[n].who.trim().toLowerCase()!=from.toLowerCase());let gap='';
     if(odd.length){gap=odd.map(n=>`Item ${n} was last recorded with ${h[n].who}, not ${from}.`).join(' ');if(!await ask('This leaves a gap in the chain',gap+' You can continue, and the form will show this note.','Continue anyway'))return}
-    await flush();const items=[...t.items].sort((a,b)=>a-b),dest=t.nosig?un:to,w=when?' on '+fmt(iso(when)):'',cs=D(r).caseNo,base=`${list(items)} for case ${cs}`,cond=`Seal condition: ${t.cond.toLowerCase()}.`;
-    const e={k:'move',items,from:{name:from,org:t.fromOrg.trim()},to:{name:t.nosig?'':to,org:t.nosig?'':t.toOrg.trim()},unsigned:t.nosig?un:'',why:t.why,cond:t.cond,notes:t.notes.trim(),gap,sigs:{}};
-    e.sigs.from=await sign(`${from}, sign to release`,`I, ${from}, released ${base} to ${dest}${w}. Reason: ${t.why.toLowerCase()}. ${cond} I agree to sign electronically.`);if(!e.sigs.from)return;
-    if(!t.nosig){e.sigs.to=await sign(`${to}, sign to receive`,`I, ${to}, received ${base} from ${from}${w}. Reason: ${t.why.toLowerCase()}. ${cond} I agree to sign electronically.`);if(!e.sigs.to)return toast('Handover not recorded. Both signatures are needed.')}
+    await flush();const items=[...t.items].sort((a,b)=>a-b),dest=t.nosig?un:to,w=when?' on '+fmt(iso(when)):'',cs=D(r).caseNo,base=`${list(items)} for case ${cs}`;
+    const e={k:'move',items,from:{name:from,org:t.fromOrg.trim()},to:{name:t.nosig?'':to,org:t.nosig?'':t.toOrg.trim()},unsigned:t.nosig?un:'',why:t.why,notes:t.notes.trim(),gap,sigs:{}};
+    e.sigs.from=await sign(from,'Released by '+from,`I, ${from}, released ${base} to ${dest}${w}. Reason: ${t.why.toLowerCase()}. I agree to sign electronically.`);if(!e.sigs.from)return;
+    if(!t.nosig){e.sigs.to=await sign(to,'Received by '+to,`I, ${to}, received ${base} from ${from}${w}. Reason: ${t.why.toLowerCase()}. I agree to sign electronically.`);if(!e.sigs.to)return toast('Handover not recorded. Both signatures are needed.')}
     e.at=when?iso(when):(e.sigs.to||e.sigs.from).at;await commit(r,e,'Handover recorded.')},
   note(){noteForm()},dropnote(){show(cid,1)},
   async signnote(){const r=getR(),text=$('#n-text').value.trim(),name=$('#n-name').value.trim(),org=$('#n-org').value.trim(),miss=[!text&&'n-text',!name&&'n-name'].filter(Boolean);if(miss.length)return bad('Fill in the marked fields before signing.',miss);
-    const s=await sign(`${name}, sign the correction`,`I, ${name}, add this correction to form ${r.no}: ${text}`);if(s)await commit(r,{k:'note',at:s.at,text,by:{name,org},sigs:{by:s}},'Correction added.')},
+    const s=await sign(name,'Corrected by '+name,`I, ${name}, add this correction to form ${r.no}: ${text}`);if(s)await commit(r,{k:'note',at:s.at,text,by:{name,org},sigs:{by:s}},'Correction added.')},
   async pdf(){const r=getR();await flush();await give(fname(r)+'.pdf',makePDF(r))},
   async backup(){const r=getR();await give(fname(r)+'.json',new Blob([JSON.stringify({app:'custody',v:1,recs:[r]})],{type:'application/json'}))},
   async backupall(){await give(`custody-backup-${localIn(new Date()).slice(0,10)}.json`,new Blob([JSON.stringify({app:'custody',v:1,recs})],{type:'application/json'}))},
@@ -704,25 +717,25 @@ function makePDF(r){
   const cells=(a,cols)=>{const w=CW/cols;for(let i=0;i<a.length;i+=cols){const row=a.slice(i,i+cols);font(9.5);const L=row.map(c=>wrap(c[1],w-10)),h=16+Math.max(...L.map(l=>l.length))*12.4;need(Math.min(h,BOT-M));
       if(h>BOT-M){row.forEach((c,j)=>{txt(c[0],M,y+8,7.5,0,'#625a57');y+=11;para(c[1],M,CW)});continue}
       row.forEach((c,j)=>{txt(c[0],M+j*w,y+8,7.5,0,'#625a57');L[j].forEach((l,k)=>txt(l,M+j*w,y+20+k*12.4))});y+=h;}};
-  const sigB=(s,l,w,x,bw)=>{const top=y;doc.setDrawColor('#999999');doc.setLineWidth(.6);const ls=strokes(s.ink);
+  const sigB=(s,l,w,x,bw)=>{doc.setFillColor('#e5e5e5');doc.rect(x,y,bw-12,15,'F');txt(l,x+6,y+11,9.5,1);const y0=y,top=y+18;doc.setLineWidth(.6);const ls=strokes(s.ink);
       if(ls.length){const[a,b,ww,hh]=box(ls),k=Math.min((bw-24)/ww,38/hh);doc.setDrawColor('#10204a');doc.setLineWidth(1.1);doc.setLineCap('round');doc.setLineJoin('round');const X=v=>x+6+(v-a)*k,Y=v=>top+42-(hh-(v-b))*k;
         for(const q of ls)if(q.length>1)doc.lines(q.slice(1).map((p,i)=>[(p[0]-q[i][0])*k,(p[1]-q[i][1])*k]),X(q[0][0]),Y(q[0][1]),[1,1],'S');else doc.line(X(q[0][0]),Y(q[0][1]),X(q[0][0])+.1,Y(q[0][1]))}
-      doc.setDrawColor('#777777');doc.setLineWidth(.6);doc.line(x,top+45,x+bw-12,top+45);font(9,1);let yy=top+56;for(const n of wrap(w.name+(w.org?', '+w.org:''),bw-12)){txt(n,x,yy,9,1);yy+=11}txt(`${l}, signed ${fmt(s.at)}`,x,yy,7.5,0,'#625a57');return yy+8-top};
-  const sigH=a=>{font(9,1);return 70+Math.max(...a.map(w=>wrap(w.name+(w.org?', '+w.org:''),CW/2-12).length))*11};
+      doc.setDrawColor('#777777');doc.setLineWidth(.6);doc.line(x,top+45,x+bw-12,top+45);font(9,1);let yy=top+56;for(const n of wrap(w.name+(w.org?', '+w.org:''),bw-12)){txt(n,x,yy,9,1);yy+=11}txt(`Signed ${fmt(s.at)}`,x,yy,7.5,0,'#625a57');return yy+8-y0};
+  const sigH=a=>{font(9,1);return 88+Math.max(...a.map(w=>wrap(w.name+(w.org?', '+w.org:''),CW/2-12).length))*11};
   const d={...D(r)},signedYet=r.log.length>0,broken=check(r);
   doc.setProperties({title:'Chain of custody '+(d.caseNo||r.no),creator:'Chain of custody'});
   const lg=BRAND.pdfLogo;if(lg){const k=Math.min(200/lg.w,44/lg.h);doc.addImage(lg.src,'PNG',M,y-6,lg.w*k,lg.h*k);y+=lg.h*k+4}else if(BRAND.name){txt(BRAND.name,M,y+4,11,1);y+=10}
   txt('Chain of custody',M,y+20,22,1);font(10);txt('Form '+r.no,PW-M-wid('Form '+r.no),y+18,10);y+=32;
   if(!signedYet){para('DRAFT. Not signed and not locked.',M,CW,11,1,'#c4161c')}
   if(broken){para(`WARNING: entry ${broken} does not match its fingerprint. This record was changed after signing.`,M,CW,11,1,'#c4161c')}
-  head('Case details');cells(F.filter(f=>f[0]!='notes').map(([k,l])=>[l,k=='at'?fmt(d.at):d[k]||'-']),3);if(d.notes)cells([['Notes',d.notes]],1);
-  head('Items');I(r).forEach((x,i)=>{need(60);para(`${i+1}. ${x.desc||'(no description)'}`,M,CW,10,1);y+=2;const c=IF.slice(1).filter(([k])=>x[k]&&k!='hash').map(([k,l])=>[l,x[k]]);if(c.length)cells(c,Math.min(3,Math.max(2,c.length)));if(x.hash)cells([['Digital hash',x.hash]],1);doc.setDrawColor('#d5cdc9');doc.setLineWidth(.6);doc.line(M,y+2,PW-M,y+2);y+=8});
-  if(signedYet){head('Custody log');for(const e of r.log){const who=e.k=='open'?[{name:e.d.by,org:e.d.role}]:e.k=='note'?[e.by]:[e.from,...(e.sigs.to?[e.to]:[])],sh=sigH(who);need(sh+58);
-      para(`${e.n}. ${e.k=='open'?'Collected by '+e.d.by:e.k=='note'?'Correction by '+e.by.name:e.from.name+' to '+(e.to.name||e.unsigned)}`,M,CW,10.5,1);
-      para(fmt(e.at)+(e.k=='move'?`. ${e.why}. ${list(e.items).replace(/^i/,'I')}. ${e.cond}.`:e.k=='open'?`. ${e.d.place}.`:''),M,CW);
+  head('Case details');cells([...F.filter(f=>f[0]!='notes'),...OLDF.filter(([k])=>d[k])].map(([k,l])=>[l,k=='at'?fmt(d.at):d[k]||'-']),3);if(d.notes)cells([['Notes',d.notes]],1);
+  head('Items');I(r).forEach((x,i)=>{need(60);para(`${i+1}. ${x.desc||'(no description)'}`,M,CW,10,1);y+=2;const c=[...IF.slice(1),...OLDI].filter(([k])=>x[k]&&k!='hash').map(([k,l])=>[l,x[k]]);if(c.length)cells(c,Math.min(3,Math.max(2,c.length)));if(x.hash)cells([['Digital hash',x.hash]],1);doc.setDrawColor('#d5cdc9');doc.setLineWidth(.6);doc.line(M,y+2,PW-M,y+2);y+=8});
+  if(signedYet){head('Custody log');for(const e of r.log){const who=e.k=='open'?[{name:e.d.by,org:e.d.role}]:e.k=='note'?[e.by]:[e.from,e.sigs.to?e.to:{name:e.unsigned}],sh=sigH(who);need(sh+58);
+      para(`${e.n}. ${e.k=='open'?'Collected by '+e.d.by:e.k=='note'?'Correction by '+e.by.name:'Handover of '+list(e.items)}`,M,CW,10.5,1);if(e.k=='move')para(e.from.name+' to '+(e.to.name||e.unsigned),M,CW);
+      para(fmt(e.at)+(e.k=='move'?`. Reason: ${e.why}.${e.cond?' '+e.cond+'.':''}`:e.k=='open'?`. ${e.d.place}.`:''),M,CW);
       if(e.text||e.notes)para(e.text||e.notes,M,CW);if(e.gap)para('Gap in chain: '+e.gap,M,CW,9.5,1,'#c4161c');
-      need(sh);y+=4;const L=e.k=='move'?'Released':e.k=='open'?'Collector':'Author',h1=sigB(e.sigs.from||e.sigs.by,L,who[0],M,CW/2);let h2=0;
-      if(e.k=='move')if(e.sigs.to)h2=sigB(e.sigs.to,'Received',e.to,M+CW/2,CW/2);else txt('No receiving signature',M+CW/2,y+40,9.5,0,'#625a57');
+      need(sh);y+=4;const L=e.k=='move'?'Released by':e.k=='open'?'Collected by':'Corrected by',h1=sigB(e.sigs.from||e.sigs.by,L,who[0],M,CW/2);let h2=0;
+      if(e.k=='move')if(e.sigs.to)h2=sigB(e.sigs.to,'Received by',e.to,M+CW/2,CW/2);else{const x=M+CW/2,w=CW/2-12;doc.setFillColor('#e5e5e5');doc.rect(x,y,w,15,'F');txt('Received by',x+6,y+11,9.5,1);let yy=y+30;font(9,1);for(const l of wrap(e.unsigned,w)){txt(l,x,yy,9,1);yy+=11}txt('No receiving signature',x,yy,7.5,0,'#625a57');h2=yy+8-y}
       y+=Math.max(h1,h2)+2;need(12);txt('Fingerprint '+e.hash,M,y+6,6.5,0,'#625a57');y+=12;doc.setDrawColor('#d5cdc9');doc.setLineWidth(.6);doc.line(M,y,PW-M,y);y+=10}}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);const c=`Page ${i} of ${n}`;txt(`Form ${r.no}. Printed ${fmt(iso(new Date()))}`,M,PH-32,7.5,0,'#625a57');font(7.5);txt(c,PW-M-wid(c),PH-32,7.5,0,'#625a57');if(signedYet)txt('Record fingerprint (SHA-256) '+last(r.log).hash,M,PH-22,6.5,0,'#625a57')}
   return doc.output('blob')}
